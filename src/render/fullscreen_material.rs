@@ -183,8 +183,9 @@ pub struct FullscreenMaterialPipeline<T: FullscreenMaterial> {
 /// shader and the slot handles' pipelines can be rebuilt in place.
 pub(crate) struct StorageLayout {
     pub layout: BindGroupLayoutDescriptor,
-    /// Bound to the slots a shader leaves empty.
-    pub dummy: Buffer,
+    /// Bound to the slots a shader leaves empty, one per slot: WebGPU rejects
+    /// a bind group that binds one buffer to two writable storage slots.
+    pub dummies: [Buffer; 4],
 }
 
 impl<T: FullscreenMaterial> FullscreenMaterialPipeline<T> {
@@ -349,11 +350,13 @@ fn init_pipeline<T: FullscreenMaterial>(
             ),
         ),
         // Zeroed by wgpu; never written, since no shader declares the slot.
-        dummy: render_device.create_buffer(&BufferDescriptor {
-            label: Some("shadertoy_storage_dummy"),
-            size: 16,
-            usage: BufferUsages::STORAGE,
-            mapped_at_creation: false,
+        dummies: std::array::from_fn(|i| {
+            render_device.create_buffer(&BufferDescriptor {
+                label: Some(&format!("shadertoy_storage_dummy_{i}")),
+                size: 16,
+                usage: BufferUsages::STORAGE,
+                mapped_at_creation: false,
+            })
         }),
     });
     let sampler = render_device.create_sampler(&SamplerDescriptor::default());

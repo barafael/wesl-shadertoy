@@ -131,19 +131,25 @@ impl StorageBuffers {
         true
     }
 
-    /// The storage group, with `dummy` in the slots the shader leaves empty.
+    /// The storage group, with `dummies[i]` in each slot `i` the shader leaves
+    /// empty (distinct buffers, so no two writable bindings alias).
     /// Built once per [`Self::prepare`] that (re)creates the buffers, not
     /// every frame.
     pub fn bind_group(
         &mut self,
         device: &RenderDevice,
         layout: &BindGroupLayout,
-        dummy: &Buffer,
+        dummies: &[Buffer; 4],
     ) -> BindGroup {
         let buffers = &self.buffers;
         self.bind_group
             .get_or_insert_with(|| {
-                let slot = |i: usize| buffers[i].as_ref().unwrap_or(dummy).as_entire_binding();
+                let slot = |i: usize| {
+                    buffers[i]
+                        .as_ref()
+                        .unwrap_or(&dummies[i])
+                        .as_entire_binding()
+                };
                 device.create_bind_group(
                     "shadertoy_storage_bind_group",
                     layout,
@@ -299,7 +305,7 @@ pub fn shadertoy_compute_pass(
     mut ctx: RenderContext,
 ) {
     p.storage.bind_group = None;
-    let Some(StorageLayout { layout, dummy }) = &p.fullscreen.storage else {
+    let Some(StorageLayout { layout, dummies }) = &p.fullscreen.storage else {
         return;
     };
     let (camera, index, active) = views.into_inner();
@@ -315,10 +321,10 @@ pub fn shadertoy_compute_pass(
         size,
         (active.fragment.generation, active.epoch()),
     );
-    let storage = p
-        .storage
-        .buffers
-        .bind_group(device, &cache.get_bind_group_layout(layout), dummy);
+    let storage =
+        p.storage
+            .buffers
+            .bind_group(device, &cache.get_bind_group_layout(layout), dummies);
     p.storage.bind_group = Some(storage.clone());
 
     // Paused or covered: hold still (a fresh start still runs once, to

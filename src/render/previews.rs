@@ -276,7 +276,7 @@ pub fn preview_pass(
         .fullscreen
         .storage
         .as_ref()
-        .map(|s| (cache.get_bind_group_layout(&s.layout), &s.dummy));
+        .map(|s| (cache.get_bind_group_layout(&s.layout), &s.dummies));
 
     for r in ready {
         let (Some(image), Some(main)) =
@@ -294,14 +294,14 @@ pub fn preview_pass(
         });
         // Storage and compute passes, like the main view's (but never
         // paused): fresh with a new generation, and on resize if sized by it.
-        let storage = storage_layout.as_ref().map(|(layout, storage_dummy)| {
+        let storage = storage_layout.as_ref().map(|(layout, storage_dummies)| {
             let fresh = card.storage.prepare(
                 &p.device,
                 &r.job.compute.storage,
                 r.job.size,
                 (r.job.generation, 0),
             );
-            let group = card.storage.bind_group(&p.device, layout, storage_dummy);
+            let group = card.storage.bind_group(&p.device, layout, storage_dummies);
             if r.job.compute.mask() != 0 {
                 let channels = if fresh {
                     [dummy; 4]
